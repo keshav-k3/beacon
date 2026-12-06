@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 
 import MonitorState from '@/components/MonitorState';
+import Sparkline from '@/components/Sparkline';
 import AppLayout from '@/layouts/AppLayout';
 
 type Monitor = {
@@ -19,6 +20,16 @@ type Incident = {
     resolved_at: string | null;
 };
 
+type Summary = {
+    uptime_day: number | null;
+    uptime_week: number | null;
+    response_ms: number[];
+};
+
+function percent(value: number | null) {
+    return value == null ? '—' : `${value}%`;
+}
+
 const intervalLabel: Record<string, string> = {
     one_minute: 'Every minute',
     five_minutes: 'Every 5 minutes',
@@ -26,7 +37,15 @@ const intervalLabel: Record<string, string> = {
     one_hour: 'Every hour',
 };
 
-export default function Show({ monitor, incidents }: { monitor: Monitor; incidents: Incident[] }) {
+export default function Show({
+    monitor,
+    summary,
+    incidents,
+}: {
+    monitor: Monitor;
+    summary: Summary;
+    incidents: Incident[];
+}) {
     return (
         <AppLayout>
             <Link href="/" className="text-sm text-muted hover:text-ink">
@@ -74,6 +93,23 @@ export default function Show({ monitor, incidents }: { monitor: Monitor; inciden
                     </dd>
                 </div>
             </dl>
+
+            <section className="mt-12 max-w-xl">
+                <h2 className="font-serif text-2xl tracking-tight">Uptime</h2>
+                <dl className="mt-4 grid grid-cols-2 gap-8">
+                    <div>
+                        <dt className="text-sm text-muted">24 hours</dt>
+                        <dd className="mt-2 text-2xl">{percent(summary.uptime_day)}</dd>
+                    </div>
+                    <div>
+                        <dt className="text-sm text-muted">7 days</dt>
+                        <dd className="mt-2 text-2xl">{percent(summary.uptime_week)}</dd>
+                    </div>
+                </dl>
+                <div className="mt-6 text-ink">
+                    <Sparkline values={summary.response_ms} width={320} />
+                </div>
+            </section>
 
             {incidents.length > 0 && (
                 <section className="mt-12">

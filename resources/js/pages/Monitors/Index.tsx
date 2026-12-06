@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 
 import MonitorState from '@/components/MonitorState';
+import Sparkline from '@/components/Sparkline';
 import AppLayout from '@/layouts/AppLayout';
 
 type Monitor = {
@@ -9,14 +10,13 @@ type Monitor = {
     url: string;
     interval: string;
     state: string;
+    uptime_day: number | null;
+    response_ms: number[];
 };
 
-const intervalLabel: Record<string, string> = {
-    one_minute: 'Every minute',
-    five_minutes: 'Every 5 minutes',
-    fifteen_minutes: 'Every 15 minutes',
-    one_hour: 'Every hour',
-};
+function percent(value: number | null) {
+    return value == null ? '—' : `${value}%`;
+}
 
 export default function Index({ monitors }: { monitors: Monitor[] }) {
     return (
@@ -44,7 +44,10 @@ export default function Index({ monitors }: { monitors: Monitor[] }) {
                                 </span>
                                 <span className="shrink-0 text-right text-sm">
                                     <MonitorState state={monitor.state} />
-                                    <span className="mt-1 block text-muted">{intervalLabel[monitor.interval]}</span>
+                                    <span className="mt-1 block text-muted">{percent(monitor.uptime_day)} · 24h</span>
+                                    <span className="mt-2 block text-ink">
+                                        <Sparkline values={monitor.response_ms} />
+                                    </span>
                                 </span>
                             </Link>
                         </li>

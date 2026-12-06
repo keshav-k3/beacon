@@ -3,6 +3,7 @@ use laravel::model::{create, update};
 use laravel::notification;
 use laravel::prelude::*;
 use laravel::time::ZonedDateTime;
+use serde::Serialize;
 
 use crate::events::MonitorChecked;
 use crate::jobs::CheckMonitor;
@@ -19,6 +20,111 @@ pub async fn dispatch_due() -> laravel::Result<()> {
     }
 
     Ok(())
+}
+
+#[derive(Serialize)]
+pub struct MonitorSummary {
+    pub uptime_day: Option<f64>,
+    pub uptime_week: Option<f64>,
+    pub response_ms: Vec<i64>,
+}
+
+#[derive(Serialize)]
+pub struct ListedMonitor {
+    #[serde(flatten)]
+    pub monitor: Monitor,
+    pub uptime_day: Option<f64>,
+    pub uptime_week: Option<f64>,
+    pub response_ms: Vec<i64>,
+}
+
+pub async fn list_for(user_id: u64) -> laravel::Result<Vec<ListedMonitor>> {
+    let monitors = Monitor::query()
+        .filter(Monitor::user_id.eq(user_id))
+        .order_by(Monitor::name)
+        .order_by(Monitor::id)
+        .get()
+        .await?;
+    let summaries = summaries(&monitors).await?;
+
+    Ok(monitors
+        .into_iter()
+        .zip(summaries)
+        .map(|(monitor, summary)| ListedMonitor {
+            monitor,
+            uptime_day: summary.uptime_day,
+            uptime_week: summary.uptime_week,
+            response_ms: summary.response_ms,
+        })
+        .collect())
+}
+
+pub async fn summary_for(monitor_id: u64) -> laravel::Result<MonitorSummary> {
+    let checks = recent_checks(&[monitor_id]).await?;
+
+    Ok(summarize(&checks))
+}
+
+async fn summaries(monitors: &[Monitor]) -> laravel::Result<Vec<MonitorSummary>> {
+    let ids: Vec<u64> = monitors.iter().map(|monitor| monitor.id).collect();
+    let checks = recent_checks(&ids).await?;
+
+    Ok(monitors
+        .iter()
+        .map(|monitor| {
+            let own: Vec<Check> = checks
+                .iter()
+                .filter(|check| check.monitor_id == monitor.id)
+                .cloned()
+                .collect();
+
+            summarize(&own)
+        })
+        .collect())
+}
+
+async fn recent_checks(ids: &[u64]) -> laravel::Result<Vec<Check>> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    Check::query()
+        .filter(Check::monitor_id.is_in(ids))
+        .filter(Check::checked_at.ge(laravel::now().minus(7.days())))
+        .order_by(Check::checked_at)
+        .order_by(Check::id)
+        .get()
+        .await
+}
+
+fn summarize(checks: &[Check]) -> MonitorSummary {
+    let day = checks
+        .iter()
+        .filter(|check| !check.checked_at.plus(24.hours()).is_past())
+        .map(|check| check.up)
+        .collect::<Vec<_>>();
+    let week = checks.iter().map(|check| check.up).collect::<Vec<_>>();
+    let mut response_ms: Vec<i64> = checks.iter().filter_map(|check| check.response_ms).collect();
+
+    if response_ms.len() > 24 {
+        response_ms.drain(0..response_ms.len() - 24);
+    }
+
+    MonitorSummary {
+        uptime_day: percent(&day),
+        uptime_week: percent(&week),
+        response_ms,
+    }
+}
+
+fn percent(flags: &[bool]) -> Option<f64> {
+    if flags.is_empty() {
+        return None;
+    }
+
+    let up = flags.iter().filter(|up| **up).count();
+
+    Some((up as f64 / flags.len() as f64 * 1000.0).round() / 10.0)
 }
 
 fn due(monitor: &Monitor) -> bool {

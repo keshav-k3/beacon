@@ -3,6 +3,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 
+use crate::actions::monitors::{list_for, summary_for};
 use crate::events::MonitorChecked;
 use crate::jobs::CheckMonitor;
 use crate::models::{CheckInterval, Incident, Monitor, MonitorPolicy, User};
@@ -42,14 +43,7 @@ pub async fn index(user: Authenticated<User>) -> laravel::Result<Page> {
     Ok(inertia::render(
         "Monitors/Index",
         props! {
-            monitors => inertia::lazy(move || async move {
-                Monitor::query()
-                    .filter(Monitor::user_id.eq(user_id))
-                    .order_by(Monitor::name)
-                    .order_by(Monitor::id)
-                    .get()
-                    .await
-            })
+            monitors => inertia::lazy(move || async move { list_for(user_id).await })
             .live(inertia::on_channel::<MonitorChecked>(Channel::private(format!("monitors.{user_id}"))?)),
         },
     ))
@@ -88,6 +82,8 @@ pub async fn show(user: Authenticated<User>, monitor: Monitor) -> laravel::Resul
             monitor => inertia::lazy(move || async move {
                 Monitor::find(monitor_id).await?.or_abort(404)
             })
+            .live(inertia::on_channel::<MonitorChecked>(Channel::private(format!("monitors.{user_id}"))?)),
+            summary => inertia::lazy(move || async move { summary_for(monitor_id).await })
             .live(inertia::on_channel::<MonitorChecked>(Channel::private(format!("monitors.{user_id}"))?)),
             incidents => inertia::lazy(move || async move {
                 Incident::query()
