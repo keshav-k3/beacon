@@ -6,6 +6,20 @@ pub fn create() -> Application {
     configure().create()
 }
 
+pub fn create_with_reverb() -> Application {
+    configure()
+        .with_envs([
+            ("BROADCAST_CONNECTION", "reverb"),
+            ("REVERB_APP_ID", "beacon"),
+            ("REVERB_APP_KEY", "beacon-key"),
+            ("REVERB_APP_SECRET", "beacon-secret"),
+            ("REVERB_HOST", "localhost"),
+            ("REVERB_PORT", "8080"),
+            ("REVERB_SCHEME", "http"),
+        ])
+        .create()
+}
+
 pub fn configure() -> ApplicationBuilder {
     crate::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))

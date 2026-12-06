@@ -4,6 +4,7 @@ use laravel::notification;
 use laravel::prelude::*;
 use laravel::time::ZonedDateTime;
 
+use crate::events::MonitorChecked;
 use crate::jobs::CheckMonitor;
 use crate::models::{Check, Incident, Monitor, MonitorState};
 use crate::notifications::{MonitorDown, MonitorRecovered};
@@ -64,6 +65,13 @@ pub async fn check(mut monitor: Monitor) -> laravel::Result<()> {
         last_response_ms: response_ms,
         last_checked_at: checked_at,
     })
+    .await?;
+
+    MonitorChecked {
+        user_id: monitor.user_id,
+        monitor_id: monitor.id,
+    }
+    .dispatch()
     .await?;
 
     Ok(())

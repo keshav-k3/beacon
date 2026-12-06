@@ -1,7 +1,9 @@
+use laravel::broadcast::Channel;
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 
+use crate::events::MonitorChecked;
 use crate::jobs::CheckMonitor;
 use crate::models::{CheckInterval, Incident, Monitor, MonitorPolicy, User};
 
@@ -35,14 +37,22 @@ pub struct UpdateMonitor {
 pub async fn index(user: Authenticated<User>) -> laravel::Result<Page> {
     user.authorize(MonitorPolicy::view_any, ()).await?;
 
-    let monitors = Monitor::query()
-        .filter(Monitor::user_id.eq(user.id))
-        .order_by(Monitor::name)
-        .order_by(Monitor::id)
-        .get()
-        .await?;
+    let user_id = user.id;
 
-    Ok(inertia::render("Monitors/Index", props! { monitors }))
+    Ok(inertia::render(
+        "Monitors/Index",
+        props! {
+            monitors => inertia::lazy(move || async move {
+                Monitor::query()
+                    .filter(Monitor::user_id.eq(user_id))
+                    .order_by(Monitor::name)
+                    .order_by(Monitor::id)
+                    .get()
+                    .await
+            })
+            .live(inertia::on_channel::<MonitorChecked>(Channel::private(format!("monitors.{user_id}"))?)),
+        },
+    ))
 }
 
 pub async fn create(user: Authenticated<User>) -> laravel::Result<Page> {
@@ -69,14 +79,27 @@ pub async fn store(
 pub async fn show(user: Authenticated<User>, monitor: Monitor) -> laravel::Result<Page> {
     user.authorize(MonitorPolicy::view, &monitor).await?;
 
-    let incidents = Incident::query()
-        .filter(Incident::monitor_id.eq(monitor.id))
-        .order_by(Incident::started_at.desc())
-        .order_by(Incident::id.desc())
-        .get()
-        .await?;
+    let user_id = user.id;
+    let monitor_id = monitor.id;
 
-    Ok(inertia::render("Monitors/Show", props! { monitor, incidents }))
+    Ok(inertia::render(
+        "Monitors/Show",
+        props! {
+            monitor => inertia::lazy(move || async move {
+                Monitor::find(monitor_id).await?.or_abort(404)
+            })
+            .live(inertia::on_channel::<MonitorChecked>(Channel::private(format!("monitors.{user_id}"))?)),
+            incidents => inertia::lazy(move || async move {
+                Incident::query()
+                    .filter(Incident::monitor_id.eq(monitor_id))
+                    .order_by(Incident::started_at.desc())
+                    .order_by(Incident::id.desc())
+                    .get()
+                    .await
+            })
+            .live(inertia::on_channel::<MonitorChecked>(Channel::private(format!("monitors.{user_id}"))?)),
+        },
+    ))
 }
 
 pub async fn edit(user: Authenticated<User>, monitor: Monitor) -> laravel::Result<Page> {
