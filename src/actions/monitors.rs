@@ -2,7 +2,27 @@ use laravel::http::client;
 use laravel::model::{create, update};
 use laravel::prelude::*;
 
+use crate::jobs::CheckMonitor;
 use crate::models::{Check, Monitor, MonitorState};
+
+pub async fn dispatch_due() -> laravel::Result<()> {
+    let monitors = Monitor::query().get().await?;
+
+    for monitor in monitors {
+        if due(&monitor) {
+            CheckMonitor { monitor }.dispatch().await?;
+        }
+    }
+
+    Ok(())
+}
+
+fn due(monitor: &Monitor) -> bool {
+    match &monitor.last_checked_at {
+        None => true,
+        Some(checked) => !checked.plus(monitor.interval.seconds().seconds()).is_future(),
+    }
+}
 
 pub async fn check(mut monitor: Monitor) -> laravel::Result<()> {
     let started = std::time::Instant::now();
