@@ -2,6 +2,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 
+use crate::jobs::CheckMonitor;
 use crate::models::{CheckInterval, Monitor, MonitorPolicy, User};
 
 #[laravel::input(fills = Monitor)]
@@ -55,6 +56,12 @@ pub async fn store(
     Valid(input): Valid<StoreMonitor>,
 ) -> laravel::Result<Redirect> {
     let monitor = create!(Monitor { user: &user, ..input }).await?;
+
+    CheckMonitor {
+        monitor: monitor.clone(),
+    }
+    .dispatch()
+    .await?;
 
     Ok(redirect!(show, &monitor))
 }

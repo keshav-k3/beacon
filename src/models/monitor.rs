@@ -1,10 +1,18 @@
 use laravel::auth::{Access, policy};
-use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::User;
+use crate::models::{Check, User};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum MonitorState {
+    Pending,
+    Up,
+    Down,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
@@ -34,11 +42,18 @@ pub struct Monitor {
     pub url: String,
     pub interval: CheckInterval,
     pub expected_status: i64,
+    #[default]
+    pub state: MonitorState,
+    pub last_status_code: Option<i64>,
+    pub last_response_ms: Option<i64>,
+    pub last_checked_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
     #[belongs_to]
     pub user: BelongsTo<User>,
+    #[has_many]
+    pub checks: HasMany<Check>,
 }
 
 pub struct MonitorPolicy;

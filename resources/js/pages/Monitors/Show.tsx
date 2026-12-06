@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 
+import MonitorState from '@/components/MonitorState';
 import AppLayout from '@/layouts/AppLayout';
 
 type Monitor = {
@@ -8,6 +9,9 @@ type Monitor = {
     url: string;
     interval: string;
     expected_status: number;
+    state: string;
+    last_status_code: number | null;
+    last_response_ms: number | null;
 };
 
 const intervalLabel: Record<string, string> = {
@@ -26,7 +30,10 @@ export default function Show({ monitor }: { monitor: Monitor }) {
 
             <div className="mt-3 flex items-start justify-between gap-6">
                 <div>
-                    <h1 className="font-serif text-4xl tracking-tight">{monitor.name}</h1>
+                    <p className="text-sm">
+                        <MonitorState state={monitor.state} />
+                    </p>
+                    <h1 className="mt-2 font-serif text-4xl tracking-tight">{monitor.name}</h1>
                     <a
                         href={monitor.url}
                         className="mt-3 block text-muted underline decoration-line underline-offset-4"
@@ -50,6 +57,16 @@ export default function Show({ monitor }: { monitor: Monitor }) {
                 <div>
                     <dt className="text-sm text-muted">Expected status</dt>
                     <dd className="mt-2">{monitor.expected_status}</dd>
+                </div>
+                <div>
+                    <dt className="text-sm text-muted">Last status</dt>
+                    <dd className="mt-2">{monitor.last_status_code ?? 'No response'}</dd>
+                </div>
+                <div>
+                    <dt className="text-sm text-muted">Response time</dt>
+                    <dd className="mt-2">
+                        {monitor.last_response_ms == null ? 'No response' : `${monitor.last_response_ms} ms`}
+                    </dd>
                 </div>
             </dl>
 

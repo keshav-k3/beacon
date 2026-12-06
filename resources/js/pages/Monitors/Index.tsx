@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 
+import MonitorState from '@/components/MonitorState';
 import AppLayout from '@/layouts/AppLayout';
 
 type Monitor = {
@@ -7,6 +8,7 @@ type Monitor = {
     name: string;
     url: string;
     interval: string;
+    state: string;
 };
 
 const intervalLabel: Record<string, string> = {
@@ -40,7 +42,10 @@ export default function Index({ monitors }: { monitors: Monitor[] }) {
                                     <span className="block text-lg">{monitor.name}</span>
                                     <span className="mt-1 block text-sm text-muted">{monitor.url}</span>
                                 </span>
-                                <span className="shrink-0 text-sm text-muted">{intervalLabel[monitor.interval]}</span>
+                                <span className="shrink-0 text-right text-sm">
+                                    <MonitorState state={monitor.state} />
+                                    <span className="mt-1 block text-muted">{intervalLabel[monitor.interval]}</span>
+                                </span>
                             </Link>
                         </li>
                     ))}

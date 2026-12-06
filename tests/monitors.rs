@@ -1,4 +1,5 @@
 use app::models::{Monitor, User};
+use laravel::http::client;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
@@ -9,6 +10,7 @@ async fn guests_cannot_manage_monitors(app: Application) {
 #[laravel::test]
 async fn users_can_create_a_monitor(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
+    let http = client::fake().with("example.com", 200).prevent_stray_requests();
 
     app.post("/monitors")
         .acting_as(&user)
@@ -53,7 +55,10 @@ async fn users_can_create_a_monitor(app: Application) -> laravel::Result<()> {
         .assert_ok()
         .assert_inertia()
         .component("Monitors/Show")
-        .equals("monitor.url", "https://example.com");
+        .equals("monitor.url", "https://example.com")
+        .equals("monitor.state", "up");
+
+    http.assert_sent(|request| request.url().starts_with("https://example.com"));
 
     Ok(())
 }
