@@ -14,6 +14,11 @@ type Monitor = {
     last_response_ms: number | null;
 };
 
+type Incident = {
+    id: number;
+    resolved_at: string | null;
+};
+
 const intervalLabel: Record<string, string> = {
     one_minute: 'Every minute',
     five_minutes: 'Every 5 minutes',
@@ -21,7 +26,7 @@ const intervalLabel: Record<string, string> = {
     one_hour: 'Every hour',
 };
 
-export default function Show({ monitor }: { monitor: Monitor }) {
+export default function Show({ monitor, incidents }: { monitor: Monitor; incidents: Incident[] }) {
     return (
         <AppLayout>
             <Link href="/" className="text-sm text-muted hover:text-ink">
@@ -69,6 +74,26 @@ export default function Show({ monitor }: { monitor: Monitor }) {
                     </dd>
                 </div>
             </dl>
+
+            {incidents.length > 0 && (
+                <section className="mt-12">
+                    <h2 className="font-serif text-2xl tracking-tight">Incidents</h2>
+                    <ul className="mt-4 divide-y divide-line border-y border-line">
+                        {incidents.map((incident) => (
+                            <li key={incident.id}>
+                                <Link
+                                    href={`/monitors/${monitor.id}/incidents/${incident.id}`}
+                                    className="flex py-4 text-sm"
+                                >
+                                    <span className={incident.resolved_at ? 'text-muted' : 'text-down'}>
+                                        {incident.resolved_at ? 'Resolved' : 'Open'}
+                                    </span>
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
 
             <Link
                 href={`/monitors/${monitor.id}`}

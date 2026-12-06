@@ -1,0 +1,7 @@
+{% extends "laravel::mail.message" %}
+
+{% block content %}
+    <h1>{{ monitor_name }} has recovered</h1>
+    <p>Hello {{ name }},</p>
+    <p>{{ url }} is returning the expected response again.</p>
+{% endblock %}

@@ -2,7 +2,7 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 
-use crate::http::handlers::{monitors, registered_users, sessions};
+use crate::http::handlers::{incidents, monitors, registered_users, sessions};
 
 pub fn routes(route: &mut Router) {
     route.middleware(RedirectIfAuthenticated).group(|route| {
@@ -19,6 +19,7 @@ pub fn routes(route: &mut Router) {
         route.get("/monitors/{monitor}/edit", monitors::edit);
         route.put("/monitors/{monitor}", monitors::update);
         route.delete("/monitors/{monitor}", monitors::destroy);
+        route.get("/monitors/{monitor}/incidents/{incident}", incidents::show);
         route.get("/monitors/{monitor}", monitors::show);
         route.post("/logout", sessions::destroy);
     });

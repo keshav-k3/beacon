@@ -1,9 +1,12 @@
 use laravel::http::client;
 use laravel::model::{create, update};
+use laravel::notification;
 use laravel::prelude::*;
+use laravel::time::ZonedDateTime;
 
 use crate::jobs::CheckMonitor;
-use crate::models::{Check, Monitor, MonitorState};
+use crate::models::{Check, Incident, Monitor, MonitorState};
+use crate::notifications::{MonitorDown, MonitorRecovered};
 
 pub async fn dispatch_due() -> laravel::Result<()> {
     let monitors = Monitor::query().get().await?;
@@ -43,14 +46,15 @@ pub async fn check(mut monitor: Monitor) -> laravel::Result<()> {
     };
 
     let checked_at = laravel::now();
-    let last_checked_at = checked_at.clone();
+
+    record_transition(&mut monitor, up, &checked_at).await?;
 
     create!(Check {
         monitor: &monitor,
         status_code,
         response_ms,
         up,
-        checked_at,
+        checked_at: checked_at.clone(),
     })
     .await?;
 
@@ -58,9 +62,61 @@ pub async fn check(mut monitor: Monitor) -> laravel::Result<()> {
         state: if up { MonitorState::Up } else { MonitorState::Down },
         last_status_code: status_code,
         last_response_ms: response_ms,
-        last_checked_at,
+        last_checked_at: checked_at,
     })
     .await?;
+
+    Ok(())
+}
+
+async fn record_transition(monitor: &mut Monitor, up: bool, at: &ZonedDateTime) -> laravel::Result<()> {
+    let opened = !up && monitor.state != MonitorState::Down;
+    let recovered = up && monitor.state == MonitorState::Down;
+
+    if !opened && !recovered {
+        return Ok(());
+    }
+
+    monitor.load(Monitor::user).await?;
+
+    if opened {
+        create!(Incident {
+            monitor: &*monitor,
+            started_at: at.clone(),
+        })
+        .await?;
+
+        notification::to(&monitor.user)
+            .queue(MonitorDown {
+                monitor_name: monitor.name.clone(),
+                url: monitor.url.clone(),
+            })
+            .await?;
+    }
+
+    if recovered {
+        let Some(mut incident) = Incident::query()
+            .filter(Incident::monitor_id.eq(monitor.id))
+            .filter(Incident::resolved_at.is_null())
+            .order_by(Incident::id)
+            .first()
+            .await?
+        else {
+            return Ok(());
+        };
+
+        update!(incident {
+            resolved_at: at.clone()
+        })
+        .await?;
+
+        notification::to(&monitor.user)
+            .queue(MonitorRecovered {
+                monitor_name: monitor.name.clone(),
+                url: monitor.url.clone(),
+            })
+            .await?;
+    }
 
     Ok(())
 }

@@ -3,7 +3,7 @@ use laravel::model::{create, update};
 use laravel::prelude::*;
 
 use crate::jobs::CheckMonitor;
-use crate::models::{CheckInterval, Monitor, MonitorPolicy, User};
+use crate::models::{CheckInterval, Incident, Monitor, MonitorPolicy, User};
 
 #[laravel::input(fills = Monitor)]
 #[validate(authorize(MonitorPolicy::create))]
@@ -69,7 +69,14 @@ pub async fn store(
 pub async fn show(user: Authenticated<User>, monitor: Monitor) -> laravel::Result<Page> {
     user.authorize(MonitorPolicy::view, &monitor).await?;
 
-    Ok(inertia::render("Monitors/Show", props! { monitor }))
+    let incidents = Incident::query()
+        .filter(Incident::monitor_id.eq(monitor.id))
+        .order_by(Incident::started_at.desc())
+        .order_by(Incident::id.desc())
+        .get()
+        .await?;
+
+    Ok(inertia::render("Monitors/Show", props! { monitor, incidents }))
 }
 
 pub async fn edit(user: Authenticated<User>, monitor: Monitor) -> laravel::Result<Page> {
