@@ -16,6 +16,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
                     {auth.user ? (
                         <div className="flex items-center gap-6 text-sm text-muted">
+                            <Link href="/status-page" className="hover:text-ink">
+                                Status page
+                            </Link>
                             <span>{auth.user.name}</span>
                             <Link
                                 href="/logout"
