@@ -62,7 +62,7 @@ async fn users_can_log_in_and_out(app: Application) -> laravel::Result<()> {
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Dashboard")
+        .component("Monitors/Index")
         .equals("auth.user.email", &user.email);
 
     app.post("/logout")

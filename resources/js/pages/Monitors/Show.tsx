@@ -1,0 +1,66 @@
+import { Link } from '@inertiajs/react';
+
+import AppLayout from '@/layouts/AppLayout';
+
+type Monitor = {
+    id: number;
+    name: string;
+    url: string;
+    interval: string;
+    expected_status: number;
+};
+
+const intervalLabel: Record<string, string> = {
+    one_minute: 'Every minute',
+    five_minutes: 'Every 5 minutes',
+    fifteen_minutes: 'Every 15 minutes',
+    one_hour: 'Every hour',
+};
+
+export default function Show({ monitor }: { monitor: Monitor }) {
+    return (
+        <AppLayout>
+            <Link href="/" className="text-sm text-muted hover:text-ink">
+                Monitors
+            </Link>
+
+            <div className="mt-3 flex items-start justify-between gap-6">
+                <div>
+                    <h1 className="font-serif text-4xl tracking-tight">{monitor.name}</h1>
+                    <a
+                        href={monitor.url}
+                        className="mt-3 block text-muted underline decoration-line underline-offset-4"
+                    >
+                        {monitor.url}
+                    </a>
+                </div>
+                <Link
+                    href={`/monitors/${monitor.id}/edit`}
+                    className="rounded-md border border-line px-4 py-2.5 text-sm hover:border-ink"
+                >
+                    Edit
+                </Link>
+            </div>
+
+            <dl className="mt-10 grid max-w-xl grid-cols-2 gap-8 border-t border-line pt-8">
+                <div>
+                    <dt className="text-sm text-muted">Check interval</dt>
+                    <dd className="mt-2">{intervalLabel[monitor.interval]}</dd>
+                </div>
+                <div>
+                    <dt className="text-sm text-muted">Expected status</dt>
+                    <dd className="mt-2">{monitor.expected_status}</dd>
+                </div>
+            </dl>
+
+            <Link
+                href={`/monitors/${monitor.id}`}
+                method="delete"
+                as="button"
+                className="mt-12 text-sm text-down underline decoration-down/30 underline-offset-4"
+            >
+                Delete monitor
+            </Link>
+        </AppLayout>
+    );
+}

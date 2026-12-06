@@ -1,0 +1,86 @@
+use laravel::inertia::{self, Page, props};
+use laravel::model::{create, update};
+use laravel::prelude::*;
+
+use crate::models::{CheckInterval, Monitor, MonitorPolicy, User};
+
+#[laravel::input(fills = Monitor)]
+#[validate(authorize(MonitorPolicy::create))]
+pub struct StoreMonitor {
+    #[validate(required, max_length(255))]
+    pub name: String,
+    #[validate(required, url, max_length(2048))]
+    pub url: String,
+    #[validate(required)]
+    pub interval: CheckInterval,
+    #[validate(required, min_value(100), max_value(599))]
+    pub expected_status: i64,
+}
+
+#[laravel::input(fills = Monitor)]
+#[validate(authorize(MonitorPolicy::update, route("monitor")))]
+pub struct UpdateMonitor {
+    #[validate(required, max_length(255))]
+    pub name: String,
+    #[validate(required, url, max_length(2048))]
+    pub url: String,
+    #[validate(required)]
+    pub interval: CheckInterval,
+    #[validate(required, min_value(100), max_value(599))]
+    pub expected_status: i64,
+}
+
+#[laravel::auth::page(home)]
+pub async fn index(user: Authenticated<User>) -> laravel::Result<Page> {
+    user.authorize(MonitorPolicy::view_any, ()).await?;
+
+    let monitors = Monitor::query()
+        .filter(Monitor::user_id.eq(user.id))
+        .order_by(Monitor::name)
+        .order_by(Monitor::id)
+        .get()
+        .await?;
+
+    Ok(inertia::render("Monitors/Index", props! { monitors }))
+}
+
+pub async fn create(user: Authenticated<User>) -> laravel::Result<Page> {
+    user.authorize(MonitorPolicy::create, ()).await?;
+
+    Ok(inertia::render("Monitors/Create", props! {}))
+}
+
+pub async fn store(
+    Authenticated(user): Authenticated<User>,
+    Valid(input): Valid<StoreMonitor>,
+) -> laravel::Result<Redirect> {
+    let monitor = create!(Monitor { user: &user, ..input }).await?;
+
+    Ok(redirect!(show, &monitor))
+}
+
+pub async fn show(user: Authenticated<User>, monitor: Monitor) -> laravel::Result<Page> {
+    user.authorize(MonitorPolicy::view, &monitor).await?;
+
+    Ok(inertia::render("Monitors/Show", props! { monitor }))
+}
+
+pub async fn edit(user: Authenticated<User>, monitor: Monitor) -> laravel::Result<Page> {
+    user.authorize(MonitorPolicy::update, &monitor).await?;
+
+    Ok(inertia::render("Monitors/Edit", props! { monitor }))
+}
+
+pub async fn update(mut monitor: Monitor, Valid(input): Valid<UpdateMonitor>) -> laravel::Result<Redirect> {
+    update!(monitor { ..input }).await?;
+
+    Ok(redirect!(show, &monitor))
+}
+
+pub async fn destroy(user: Authenticated<User>, monitor: Monitor) -> laravel::Result<Redirect> {
+    user.authorize(MonitorPolicy::delete, &monitor).await?;
+
+    monitor.delete().await?;
+
+    Ok(redirect!(index))
+}

@@ -4,7 +4,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::create;
 use laravel::prelude::*;
 
-use crate::http::handlers::dashboard;
+use crate::http::handlers::monitors;
 use crate::models::User;
 
 #[laravel::input]
@@ -33,5 +33,5 @@ pub async fn store(auth: Auth<User>, Valid(form): Valid<Register>) -> laravel::R
 
     auth.login(&user).await?;
 
-    Ok(redirect!(dashboard::show))
+    Ok(redirect!(monitors::index))
 }
